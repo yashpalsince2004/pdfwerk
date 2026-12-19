@@ -1,5 +1,6 @@
 import {
-  MAX_SIGNATURES, resizeSignature, signatureRect, type PdfSignature, type SignatureCorner, type SignaturePosition,
+  MAX_SIGNATURES, resizeSignature, signaturePosition, signatureRect,
+  type PdfSignature, type SignatureCorner, type SignaturePosition,
 } from './signature-layout.ts';
 import { parsePageNumbers } from './files.ts';
 
@@ -21,8 +22,6 @@ type Drawing = {
   pageText: string;
   lastPosition: SignaturePosition;
 };
-
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 // Preserve the user's other ranges when removing a page, including overlaps.
 function withoutPage(text: string, page: number) {
@@ -115,6 +114,7 @@ export function createSignatures(
     const rect = signatureRect(pos, pageWidth, pageHeight, drawing.canvas);
     const style = {
       left: rect.left * 100 + '%', top: rect.top * 100 + '%', width: rect.width * 100 + '%',
+      height: rect.height * 100 + '%',
     };
     Object.assign(drawing.canvas.style, style);
     Object.assign(drawing.handles.style, style);
@@ -193,7 +193,6 @@ export function createSignatures(
     canvas.removeAttribute('aria-label');
     const handles = document.createElement('div');
     handles.className = 'signature-handles';
-    handles.style.aspectRatio = canvas.width + ' / ' + canvas.height;
     handles.setAttribute('aria-hidden', 'true');
     const row = document.importNode(entry.content.firstElementChild!, true) as HTMLElement;
     const button = row.querySelector<HTMLButtonElement>('.sign-pick')!;
@@ -233,8 +232,7 @@ export function createSignatures(
         moved = true;
         const left = initial.left + (e.pageX - startX) / rect.width;
         const top = initial.top + (e.pageY - startY) / rect.height;
-        pos.x = initial.width < 1 ? clamp(left / (1 - initial.width)) : 0;
-        pos.y = initial.height < 1 ? clamp(top / (1 - initial.height)) : 0;
+        Object.assign(pos, signaturePosition(left, top, initial.width, initial.height));
         place(drawing);
       };
     });
@@ -248,8 +246,8 @@ export function createSignatures(
       select(drawing);
       if (dx || dy) {
         const pos = drawing.pages.get(current)!;
-        pos.x = clamp(pos.x + dx);
-        pos.y = clamp(pos.y + dy);
+        const box = signatureRect(pos, pageWidth, pageHeight, canvas);
+        Object.assign(pos, signaturePosition(box.left + dx, box.top + dy, box.width, box.height));
         changed();
         place(drawing);
       }

@@ -490,6 +490,32 @@ test('[10] sign: one drawing fits mixed page sizes, rotation and crop boxes', as
   });
 });
 
+test('[10] sign: clips the overhang to the original visible page at every rotation', async () => {
+  const source = await PDFDocument.create();
+  for (const angle of [0, 90, 180, 270]) {
+    const page = source.addPage([600, 600]);
+    page.setCropBox(100, 100, 400, 400);
+    page.setRotation(degrees(angle));
+  }
+  const ink = createCanvas(80, 30);
+  ink.getContext('2d').fillRect(0, 0, 80, 30);
+  const signature = {
+    png: ink.toBuffer('image/png'),
+    placements: [1, 2, 3, 4].map(page => ({ page, x: 1.5, y: 0.5, size: 0.4 })),
+  };
+  const file = new File([await source.save()], 'rotated.pdf');
+  const signed = await load('sign', [file], { signatures: [signature] });
+  // Even expanding the visible paper later must not uncover the other half.
+  for (const page of signed.getPages()) page.setCropBox(0, 0, 600, 600);
+  await renderPages(new File([await signed.save()], 'expanded.pdf'), null, 600, async canvas => {
+    const px = x => canvas.getContext('2d').getImageData(x, 300, 1, 1).data[0];
+    assert.equal(px(415), 255);
+    assert.ok(px(425) < 10 && px(498) < 10);
+    assert.equal(px(502), 255);
+    assert.equal(px(570), 255);
+  });
+});
+
 test('[10] sign: rejects empty or invalid multi-page placements before export', async () => {
   const files = [await threePage()];
   const pos = { page: 1, x: 0.2, y: 0.3, size: 0.28 };
@@ -500,6 +526,9 @@ test('[10] sign: rejects empty or invalid multi-page placements before export', 
   await assert.rejects(sign([]), /pages/);
   await assert.rejects(sign([pos, { ...pos, page: 4 }]), /pages/);
   await assert.rejects(sign([{ ...pos, x: NaN }]), /stamp/);
+  await assert.rejects(sign([{ ...pos, x: -0.501 }]), /stamp/);
+  await assert.rejects(sign([{ ...pos, y: 1.501 }]), /stamp/);
+  await assert.rejects(sign([{ ...pos, x: 1.3, y: -0.3 }]), /stamp/);
   await assert.rejects(sign([{ ...pos, size: 0 }]), /stamp/);
 });
 

@@ -830,13 +830,77 @@ test('Sign PDF draws with the mouse and exports the signature where its box was 
     pointer(preview, 'pointermove', -500, 1500);
     pointer(preview, 'pointercancel', -500, 1500);
     pointer(preview, 'pointermove', 500, 200);
-    assert.equal(parseFloat(mark.style.left), 0);
-    assert.ok(Math.abs(parseFloat(mark.style.top) + 100 * 140 * mark.height / mark.width / 707 - 100) < 0.01);
+    const visibleWidth = 1 + parseFloat(mark.style.left) / parseFloat(mark.style.width);
+    const visibleHeight = (100 - parseFloat(mark.style.top)) / parseFloat(mark.style.height);
+    assert.ok(visibleWidth < 1 && visibleHeight < 1, 'dragging can cross both edges');
+    assert.ok(Math.abs(visibleWidth * visibleHeight - 0.5) < 1e-8, 'half stays visible at a corner');
     $('#erase').click();
     assert.equal(ink(mark, mark.width / 2, mark.height / 2), 0);
     await run();
     assert.ok($('#save').hidden);
     assert.match($('#message').textContent, /Please sign/);
+  } finally {
+    close();
+  }
+});
+
+test('Sign PDF allows exactly half the signature past each edge and can drag it back', async () => {
+  const { $, drop, run, close, window } = await open('sign-pdf');
+  try {
+    const doc = await PDFDocument.create();
+    doc.addPage([500, 500]);
+    await drop(new File([await doc.save()], 'square.pdf'));
+    const pad = $('#signature');
+    const mark = $('#mark');
+    const preview = $('#preview');
+    pad.getBoundingClientRect = () => new window.DOMRect(0, 0, 800, 300);
+    preview.getBoundingClientRect = () => new window.DOMRect(0, 0, 500, 500);
+    const drag = (target, x, y, dx, dy) => {
+      for (const [type, clientX, clientY] of [['pointerdown', x, y], ['pointerup', x + dx, y + dy]]) {
+        (type === 'pointerdown' ? target : window).dispatchEvent(new window.PointerEvent(type, {
+          bubbles: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, clientX, clientY,
+        }));
+      }
+    };
+    const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.001, actual + ' expected near ' + expected);
+    const box = () => ['left', 'top', 'width', 'height'].map(k => parseFloat(mark.style[k]) * 5);
+    drag(pad, 40, 150, 720, 0);
+    for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) {
+      drag(mark, 250, 250, dx * 1000, dy * 1000);
+      const [left, top, width, height] = box();
+      near(left + width / 2, 250 + dx * 250);
+      near(top + height / 2, 250 + dy * 250);
+      drag(mark, 250 + dx * 240, 250 + dy * 240, -dx * 250, -dy * 250);
+      near(box()[0], 180);
+      near(box()[1], 223.75);
+    }
+    // Partially over the edge, resizing should preserve the anchored corner.
+    drag(mark, 250, 250, -215, 0);
+    near(box()[0], -35);
+    drag($('.sign-handle[data-corner="se"]'), 105, 276, 80, 30);
+    near(box()[0], -35);
+    near(box()[2], 220);
+    drag(mark, 90, 250, -500, 0);
+    near(box()[0], -110);
+    const size = $('[name=size]');
+    size.value = '40';
+    size.dispatchEvent(new window.Event('input', { bubbles: true }));
+    near(box()[0], -100);
+    mark.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    near(box()[0], -100);
+    const before = box();
+    $('.sign-pick').click();
+    $('.sign-pick').click();
+    assert.deepEqual(box(), before);
+    await run();
+    const pdf = await (await fetch($('#save').href)).blob();
+    await renderPages(pdf, 1, 1000, async canvas => {
+      const ctx = canvas.getContext('2d');
+      const row = Math.round((before[1] + before[3] / 2) * 2);
+      const ink = x => ctx.getImageData(x, row - 1, 1, 3).data.some((v, i) => i % 4 === 0 && v < 200);
+      assert.ok(ink(0) && ink(170), 'ink extends to the left edge');
+      assert.ok(!ink(195) && !ink(300), 'the signature is cropped, not shifted back into the PDF');
+    });
   } finally {
     close();
   }
@@ -939,22 +1003,21 @@ test('Sign PDF keeps each copy independently positioned in both preview and expo
     $('#sign-all').click();
     assert.equal(window.document.querySelectorAll('#sign-page-list [aria-pressed=true]').length, 3);
     drag($('#mark'), 250, 354, -100, -100);
-    assert.equal($('#mark').style.left, '0%');
-    assert.equal($('#mark').style.top, '0%');
+    const first = $('#mark').style.cssText;
+    assert.ok(parseFloat($('#mark').style.left) < 0 && parseFloat($('#mark').style.top) < 0);
     await turn('#sign-next');
     assert.equal($('#mark').style.left, '36%');
     size.value = '20';
     size.dispatchEvent(new window.Event('input', { bubbles: true }));
     drag($('#mark'), 250, 354, 700, 900);
-    assert.equal($('#mark').style.left, '80%');
-    assert.ok(parseFloat($('#mark').style.top) > 90);
+    const second = $('#mark').style.cssText;
+    assert.ok(parseFloat($('#mark').style.left) > 80 && parseFloat($('#mark').style.top) > 95);
     await turn('#sign-prev');
     assert.equal(size.value, '28');
-    assert.equal($('#mark').style.left, '0%');
-    assert.equal($('#mark').style.top, '0%');
+    assert.equal($('#mark').style.cssText, first);
     await turn('#sign-next');
     assert.equal(size.value, '20');
-    assert.equal($('#mark').style.left, '80%');
+    assert.equal($('#mark').style.cssText, second);
     await turn('#sign-next');
     assert.equal(size.value, '28');
     assert.equal($('#mark').style.left, '36%');
@@ -964,7 +1027,8 @@ test('Sign PDF keeps each copy independently positioned in both preview and expo
     const pdf = await (await fetch($('#save').getAttribute('href'))).blob();
     await renderPages(pdf, null, 1414, async (canvas, page) => {
       const ctx = canvas.getContext('2d');
-      const centers = [[140, 52], [900, 1376], [500, 707]];
+      // At a corner each axis shows sqrt(1/2) of the signature.
+      const centers = [[58, 22], [959, 1398], [500, 707]];
       for (const [index, [x, y]] of centers.entries()) {
         assert.equal(ctx.getImageData(x, y, 1, 1).data[0] < 200, index + 1 === page);
       }

@@ -435,6 +435,7 @@ canvas {
 }
 [data-tool='sign'] .split-preview-pane #preview {
   max-width: min(620px, calc(100% - 32px), max(310px, (100dvh - 211px) * var(--page-ratio)));
+  overflow: clip;
 }
 .sign-nav,
 #settings .sign-nav label,

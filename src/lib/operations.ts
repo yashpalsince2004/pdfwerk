@@ -3,7 +3,12 @@ import {
   PDFDocument,
   PDFName,
   StandardFonts,
+  clip,
   degrees,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
   rgb,
   type PDFPage,
 } from 'pdf-lib';
@@ -15,7 +20,7 @@ import { addImage, watermarkImage } from './images.ts';
 import { zipSync } from 'fflate';
 import { protectPdf } from './protect.ts';
 import { compressPdf } from './compression.ts';
-import { MAX_SIGNATURES, signatureRect, type PdfSignature } from './signature-layout.ts';
+import { MAX_SIGNATURES, signatureRect, visibleSignatureFraction, type PdfSignature } from './signature-layout.ts';
 
 export type SplitRange = { from: number; to: number };
 export type CropRect = { x: number; y: number; width: number; height: number };
@@ -433,7 +438,7 @@ export async function processFiles(id: string, files: File[], options: Settings 
           if (!placements.length) throw Error('pages');
           for (const p of placements) {
             checkPage(p.page, out.getPageCount());
-            if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 && p.size > 0 && p.size <= 1)) {
+            if (!(visibleSignatureFraction(p) >= 0.5 - 1e-12 && p.size > 0 && p.size <= 1)) {
               throw Error('stamp');
             }
           }
@@ -443,11 +448,18 @@ export async function processFiles(id: string, files: File[], options: Settings 
             const page = out.getPage(p.page - 1);
             const view = display(page);
             const box = signatureRect(p, view.width, view.height, image);
+            // Clip only the signature, even if the PDF's crop box is later enlarged.
+            const cropped = visibleSignatureFraction(p) < 1;
+            if (cropped) {
+              const { x, y, width, height } = page.getCropBox();
+              page.pushOperators(pushGraphicsState(), rectangle(x, y, width, height), clip(), endPath());
+            }
             page.drawImage(image, {
               ...view.position(box.left * view.width, (1 - box.top - box.height) * view.height),
               width: box.width * view.width,
               height: box.height * view.height,
             });
+            if (cropped) page.pushOperators(popGraphicsState());
           }
         }
       } else if (id === 'sign' || id === 'text') {
