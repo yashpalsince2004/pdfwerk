@@ -1,0 +1,164 @@
+---
+import '../styles/base.css';
+import font from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+import Icon from './Icon.astro';
+import ToolIcon from './ToolIcon.astro';
+import { tools, href, type Language, type Tool } from '../lib/tools';
+interface Props { lang: Language; tool?: Tool }
+const {lang, tool} = Astro.props;
+const de = lang === 'de';
+const home = href(lang);
+const url = (language: Language) => new URL(href(language,tool),Astro.site).href;
+const title = tool ? tool[lang][1] + (de ? ' online und kostenlos' : ' online for free') + ' | PDFWerk' :
+  de ? 'PDFWerk – PDF kostenlos bearbeiten, teilen und zusammenfügen' : 'PDFWerk – Free online PDF tools to edit, split and merge PDFs';
+const splitDescription = de
+  ? 'Teile deine PDF kostenlos auf deinem Gerät, ohne Upload. Wähle einzelne Seiten oder Seitenbereiche und speichere das Ergebnis als PDF oder ZIP-Datei.'
+  : 'Split a PDF for free on your device without uploading it. Select individual pages or page ranges and download a single PDF or separate files in a ZIP archive.';
+const description = tool?.id === 'split' ? splitDescription : tool ? tool[lang][2] + (de ? ' Kostenlos und ohne Upload im Browser. ' : ' Free in your browser without uploading. ') + tool[lang][3] :
+  de ? 'PDFs zusammenfügen, komprimieren, bearbeiten und in JPG umwandeln. Nutze kostenlose PDF-Tools direkt im Browser, ohne Upload oder Anmeldung.' : 'Merge, compress, edit and convert PDFs with free PDF tools in your browser. No uploads or registration needed.';
+const schema = tool ? { '@type': 'WebApplication', name:tool[lang][1], applicationCategory:'UtilitiesApplication', operatingSystem:'Any', offers:{'@type':'Offer', price:0, priceCurrency:'EUR'}} :
+  { '@type':'WebSite', name:'PDFWerk', hasPart:tools.map(t => ({'@type':'WebPage',name:t[lang][1],url:new URL(href(lang,t),Astro.site)})) };
+const toPdf = ['fromjpg','fromword','frompowerpoint','fromexcel','fromhtml'];
+const fromPdf = ['tojpg','toword','topowerpoint','toexcel','topdfa'];
+const groups = [
+  {key:'organize', label:de?'PDF ORGANISIEREN':'ORGANIZE PDF', ids:['merge','split','delete','extract','organize','nup']},
+  {key:'optimize', label:de?'PDF OPTIMIEREN':'OPTIMIZE PDF', ids:['compress','repair','ocr']},
+  {key:'in', label:de?'IN PDF UMWANDELN':'CONVERT TO PDF', ids:toPdf},
+  {key:'out', label:de?'AUS PDF UMWANDELN':'CONVERT FROM PDF', ids:fromPdf},
+  {key:'edit', label:de?'PDF BEARBEITEN':'EDIT PDF', ids:['rotate','numbers','watermark','text','crop']},
+  {key:'security', label:de?'PDF SICHERHEIT':'PDF SECURITY', ids:['protect','sign']},
+];
+const formats: Record<string,string> = {fromjpg:'▧',fromword:'W',frompowerpoint:'P',fromexcel:'X',fromhtml:'〈〉',tojpg:'▧',toword:'W',topowerpoint:'P',toexcel:'X',topdfa:'A'};
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin/>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg"/>
+    <link rel="canonical" href={url(lang)}/>
+    <link rel="alternate" hreflang="de" href={url('de')}/>
+    <link rel="alternate" hreflang="en" href={url('en')}/>
+    <link rel="alternate" hreflang="x-default" href={url('de')}/>
+    <meta property="og:title" content={title}/>
+    <meta property="og:description" content={description}/>
+    <meta property="og:url" content={url(lang)}/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:site_name" content="PDFWerk"/>
+    <meta property="og:locale" content={de ? 'de_DE':'en_US'}/>
+    <script type="application/ld+json" set:html={JSON.stringify({'@context':'https://schema.org',...schema,inLanguage:lang,url:url(lang),description})} />
+    <script is:inline>
+      try { if (localStorage.getItem('pdfwerk-theme') === 'dark') document.documentElement.dataset.theme='dark' } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">{de?'Zum Inhalt':'Skip to content'}</a>
+    <header>
+      <div class="wrap topbar">
+        <a class="brand" href={home}><img width="38" height="38" src="/logo.svg" alt=""/><span>PDF<b>Werk</b></span></a>
+        <nav aria-label={de?'Hauptnavigation':'Main navigation'}>
+          <details class="dropdown directory">
+            <summary>{de?'Alle Tools':'All tools'} <Icon name="down" size={15}/></summary>
+            <div class="menu mega-menu">
+              {groups.map(group=><section>
+                <strong>{group.label}</strong>
+                {group.ids.map(id=>tools.find(t=>t.id===id)!).map(t=>
+                  <a href={href(lang,t)} aria-current={t.id===tool?.id?'page':undefined}><span class={'menu-icon '+group.key+' '+t.id} aria-hidden="true"><ToolIcon id={t.id} size={18}/></span>{t[lang][1]}</a>)}
+              </section>)}
+            </div>
+          </details>
+          <details class="dropdown convert-nav">
+            <summary>{de?'PDF konvertieren':'Convert PDF'} <Icon name="down" size={15}/></summary>
+            <div class="menu convert-menu">
+              {['in','out'].map(direction=><section>
+                <strong>{direction==='in'?(de?'In PDF umwandeln':'Convert to PDF'):(de?'Aus PDF umwandeln':'Convert from PDF')}</strong>
+                {tools.filter(t=>(direction==='in'?toPdf:fromPdf).includes(t.id)).map(t=>
+                  <a href={href(lang,t)} aria-current={t.id===tool?.id?'page':undefined}><span class={'format '+t.id} aria-hidden="true">{formats[t.id]}</span>{t[lang][1]}</a>)}
+              </section>)}
+            </div>
+          </details>
+          <a href={home+'#how'}>{de?'So funktioniert’s':'How it works'}</a>
+          <a href={home+'#faq'}>FAQ</a>
+        </nav>
+        <div class="actions">
+          <details class="dropdown language">
+            <summary aria-label={de?'Sprache wählen':'Choose language'}><Icon name="globe" size={19}/>{lang.toUpperCase()} <Icon name="down" size={14}/></summary>
+            <div class="menu"><a href={href('de',tool)} lang="de">Deutsch</a><a href={href('en',tool)} lang="en">English</a></div>
+          </details>
+          <button id="theme" aria-label={de?'Dunkler Modus':'Dark mode'}><Icon name="moon" size={21}/><Icon name="sun" size={21}/></button>
+          <details class="dropdown mobile">
+            <summary aria-label={de?'Menü':'Menu'}><Icon name="menu" size={22}/></summary>
+            <div class="menu">
+              <a href={home+'#tools'}>{de?'Alle Tools':'All tools'}</a>
+              <a href={home+'#how'}>{de?'So funktioniert’s':'How it works'}</a>
+              <a href={home+'#faq'}>FAQ</a>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+    <main id="main"><slot/></main>
+    <footer><div class="wrap">
+      <a class="brand" href={home}><img width="27" height="27" src="/logo.svg" alt=""/><span>PDF<b>Werk</b></span></a>
+      <a href={home+'#faq'}>{de?'Hilfe & Datenschutz':'Help & privacy'}</a>
+    </div></footer>
+    <script>
+      // Reloading a history entry discards the in-memory home/tool pair. Allow
+      // normal popstate handlers to sync the route before falling back to HTML.
+      window.addEventListener('popstate', () => {
+        window.setTimeout(() => {
+          const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+          if (canonical && new URL(canonical.href).pathname !== location.pathname) location.replace(location.href);
+        }, 0);
+      });
+      const root=document.documentElement;
+      const theme=document.querySelector('#theme')!;
+      theme.setAttribute('aria-pressed', String(root.dataset.theme==='dark'));
+      const applyTheme=()=>{
+        root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';
+        theme.setAttribute('aria-pressed',String(root.dataset.theme==='dark'));
+        try {localStorage.setItem('pdfwerk-theme', root.dataset.theme)} catch {}
+      };
+      theme.addEventListener('click',()=>{
+        const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const startVT=(document as Document&{startViewTransition?:(cb:()=>void)=>{ready:Promise<void>}}).startViewTransition;
+        if(!startVT||reduced){applyTheme();return;}
+        const rect=theme.getBoundingClientRect();
+        const x=rect.left+rect.width/2;
+        const y=rect.top+rect.height/2;
+        const endRadius=Math.hypot(Math.max(x,window.innerWidth-x),Math.max(y,window.innerHeight-y));
+        const vt=startVT.call(document,applyTheme);
+        void vt.ready.then(()=>{
+          root.animate(
+            {clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${endRadius}px at ${x}px ${y}px)`]},
+            {duration:520,easing:'cubic-bezier(0.4, 0, 0.2, 1)',pseudoElement:'::view-transition-new(root)'},
+          );
+        }).catch(()=>{});
+      });
+      const menus=document.querySelectorAll<HTMLDetailsElement>('.dropdown');
+      if(window.matchMedia&&window.matchMedia('(hover: hover)').matches){
+        document.querySelectorAll<HTMLDetailsElement>('.directory, .convert-nav').forEach(menu=>{
+          let closeTimer=0;
+          menu.addEventListener('pointerenter',()=>{
+            window.clearTimeout(closeTimer);
+            menus.forEach(other=>{if(other!==menu)other.open=false});
+            if(!menu.open) menu.open=true;
+          });
+          menu.addEventListener('pointerleave',()=>{
+            closeTimer=window.setTimeout(()=>{menu.open=false},180);
+          });
+        });
+      }
+      document.addEventListener('click',e=>{
+        menus.forEach(m=>{if(!(e.target as Element).closest('summary') || !m.contains(e.target as Node)) m.open=false});
+      });
+      document.addEventListener('keydown',e=>{
+        if(e.key==='Escape') menus.forEach(m=>{if(m.open){m.open=false;m.querySelector('summary')?.focus()}});
+      });
+      document.addEventListener('focusin',e=>menus.forEach(m=>{if(!m.contains(e.target as Node))m.open=false}));
+    </script>
+  </body>
+</html>

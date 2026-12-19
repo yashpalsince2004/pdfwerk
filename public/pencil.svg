@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 210">
+ <defs>
+  <linearGradient id="barrel" x2="1" y2="0">
+   <stop stop-color="#f3161e"/><stop offset=".16" stop-color="#ff4b4e"/><stop offset=".32" stop-color="#ff4f52"/><stop offset=".34" stop-color="#ff2129"/><stop offset=".69" stop-color="#ff1a22"/><stop offset=".71" stop-color="#db0b15"/><stop offset="1" stop-color="#b7000c"/>
+  </linearGradient>
+  <linearGradient id="cap" x2="1" y2="0"><stop stop-color="#e51b22"/><stop offset=".35" stop-color="#ff4a4d"/><stop offset=".85" stop-color="#e6141a"/><stop offset="1" stop-color="#bf0711"/></linearGradient>
+  <linearGradient id="band" x2="1" y2="0"><stop stop-color="#1b191b"/><stop offset=".32" stop-color="#525255"/><stop offset=".7" stop-color="#262628"/><stop offset="1" stop-color="#121214"/></linearGradient>
+  <linearGradient id="tip"><stop stop-color="#e3bd98"/><stop offset=".3" stop-color="#ffe6c9"/><stop offset=".6" stop-color="#ffdbb7"/><stop offset="1" stop-color="#ce9764"/></linearGradient>
+  <filter id="sh" x="-100%" y="-40%" width="320%" height="200%"><feDropShadow dx="6" dy="7" stdDeviation="5" flood-color="#592a28" flood-opacity=".16"/></filter>
+ </defs>
+ <path d="M78 151c-20 7-53 20-46 26 7 7 78-18 84-10 5 8-36 20-25 22 15 2 43-11 89-10" fill="none" stroke="#f51e27" stroke-width="3.6" stroke-linecap="round"/>
+ <g transform="translate(76 152) rotate(40)" filter="url(#sh)">
+  <path fill="url(#tip)" d="M-17-38 0 0 17-38V-52H-17Z"/>
+  <path fill="url(#band)" d="M-6-13Q0-16 6-13L1.5-1Q0 2-1.5-1Z"/>
+  <path fill="url(#barrel)" d="M-17-38q6-8 11 0 6-8 12 0 5-8 11 0v-100h-34Z"/>
+  <path fill="url(#cap)" d="M-17-139v-14q0-10 10-10H7q10 0 10 10v14Z"/>
+  <rect x="-17.8" y="-144" width="35.6" height="16" rx="2" fill="url(#band)"/>
+  <path d="M-17-141H17M-17-131H17" stroke="#fff" stroke-opacity=".23" stroke-width="1.4"/>
+ </g>
+</svg>

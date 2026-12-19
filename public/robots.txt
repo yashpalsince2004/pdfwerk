@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pdfwerk.de/sitemap.xml

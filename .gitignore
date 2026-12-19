@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+/pdfwerk.de/
+*.zip
+!pdfswerk.de 1.5.0.zip
+!pdfwork.de 1.5.1.zip
+!PDFWerk-Cloudflare-v1.6.zip
+public/pdfjs/
+public/licenses/

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 210">
+  <defs>
+    <linearGradient id="paper" x1=".3" y1="0" x2=".68" y2="1">
+      <stop stop-color="#fff"/><stop offset=".58" stop-color="#fff"/><stop offset="1" stop-color="#eeeef0"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".9" y2=".25"><stop stop-color="#f0f0f0"/><stop offset="1" stop-color="#d1d2d5"/></linearGradient>
+    <linearGradient id="tag" x2=".2" y2="1"><stop stop-color="#ff4144"/><stop offset=".52" stop-color="#ff2229"/><stop offset="1" stop-color="#ee0d16"/></linearGradient>
+    <filter id="sh" x="-60%" y="-40%" width="220%" height="200%"><feDropShadow dx="1" dy="10" stdDeviation="8" flood-color="#232332" flood-opacity=".13"/><feDropShadow dx=".5" dy="2" stdDeviation="1.5" flood-opacity=".07"/></filter>
+    <filter id="sm" x="-30%" y="-30%" width="180%" height="180%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity=".17"/></filter>
+  </defs>
+  <g transform="rotate(-13 104 102)">
+    <g filter="url(#sh)">
+      <path d="M59 40Q59 29 70 29H136L172 65V164Q172 176 160 176H71Q59 176 59 164Z" fill="url(#paper)" stroke="#e4e4e6" stroke-width="1.4"/>
+      <path d="M136 29V54Q136 65 147 65H172Z" fill="url(#fold)" filter="url(#sm)"/>
+    </g>
+    <path d="M79 60H113M79 128H150M79 143H126" fill="none" stroke="#e1e2e5" stroke-width="6.5" stroke-linecap="round"/>
+    <rect x="40" y="74" width="95" height="42" rx="7" fill="#c3000a"/>
+    <rect x="40" y="72" width="95" height="42" rx="7" fill="url(#tag)" filter="url(#sm)"/>
+    <g fill="#fff" fill-rule="evenodd">
+      <path d="M57 82h10c12 0 12 16 0 16h-4v7h-6zm6 5v6h4c4 0 4-6 0-6zM79 82h9c15 0 15 23 0 23h-9zm6 5v13h3c7 0 7-13 0-13zM103 82h16v5h-10v5h9v5h-9v8h-6z"/>
+    </g>
+  </g>
+  <path d="M25 50 11 41M42 33l-6-17M18 71l-12-1" stroke="#f52027" fill="none" stroke-width="4" stroke-linecap="round"/>
+</svg>

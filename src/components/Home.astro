@@ -1,0 +1,105 @@
+---
+import Layout from './Layout.astro';
+import ToolIcon from './ToolIcon.astro';
+import Icon from './Icon.astro';
+import { categories, tools, href } from '../lib/tools';
+import '../styles/home.css';
+const {lang} = Astro.props as {lang:'de'|'en'};
+const de=lang==='de';
+const steps = de ? [
+  ['Tool auswählen','Suche nach einer Aufgabe oder wähle eine Kategorie.'],
+  ['Datei hinzufügen','Öffne deine Datei und passe die Einstellungen an.'],
+  ['Ergebnis speichern','Lade die neue Datei herunter. Das Original bleibt unverändert.'],
+] : [
+  ['Choose a tool','Search for a task or choose a category.'],
+  ['Add a file','Open your document and adjust the settings.'],
+  ['Save your result','Download the new file. Your original stays unchanged.'],
+];
+const faq=de?[
+ ['Was passiert mit meinen Dateien?', 'Dein Browser verarbeitet die ausgewählten Dateien direkt auf deinem Gerät. PDFWerk lädt sie auf keinen Server hoch. Schließe den Tab, wenn du fertig bist. Heruntergeladene Dateien bleiben auf deinem Gerät.'],
+ ['Sind alle PDF-Tools kostenlos?', 'Ja. Du kannst alle Tools ohne Konto und ohne Abo nutzen.'],
+ ['Kann ich PDFWerk auf dem Handy nutzen?', 'Ja, die Tools funktionieren auch auf Smartphones und Tablets mit einem aktuellen Browser. Bei sehr großen Dateien kann der Arbeitsspeicher knapp werden. Teile die PDF dann in kleinere Dokumente auf.'],
+ ['Warum wird meine PDF kaum kleiner?', 'Bereits optimierte PDFs und reine Textdateien lassen sich oft kaum weiter verkleinern. Extreme Kompression kann Scans stärker verkleinern, aber auch Text in Bilder umwandeln. Ist das Ergebnis nicht kleiner, bleibt das Original erhalten.'],
+]:[
+ ['What happens to my files?', 'Your browser processes the files on your device. PDFWerk does not upload them to a server. Close the tab when finished. Downloaded files remain on your device.'],
+ ['Are all the PDF tools free?', 'Yes. All tools are free to use without an account or subscription.'],
+ ['Does PDFWerk work on my phone?', 'Yes, you can use a current browser on a phone or tablet. Large files may exceed your available memory. Try splitting the PDF into smaller documents.'],
+ ['Why is my compressed file barely smaller?', 'Text-only and already optimized PDFs may have little room for improvement. Extreme compression can shrink scans further, but may turn text into images. If the result is no smaller, PDFWerk keeps the original.'],
+];
+const search=de?'PDF-Tool suchen…':'Search PDF tools…';
+---
+<Layout lang={lang}>
+  <section class="hero">
+    <div class="wrap intro">
+      <img class="art document" width="210" height="200" src="/document.svg" alt=""/>
+      <img class="art pencil" width="220" height="200" src="/pencil.svg" alt=""/>
+      <h1>{de?'PDFs ':'PDFs made '}<em>{de?'einfach':'simple'}<svg aria-hidden="true" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M2 11Q71 -5 184 5q14 1 14 4c-1 3-8 0-18 0Q80 4 4 14q-6 0-2-3" fill="currentColor"/></svg></em>{de?' bearbeiten.':'.'}</h1>
+      <p>{de?'Kostenlos, schnell und sicher. Direkt in deinem Browser.':'Free, fast and private. Right in your browser.'}</p>
+      <div class="search" role="search">
+        <Icon name="search" size={23}/>
+        <input type="search" id="query" placeholder={search} aria-label={search} autocomplete="off" aria-controls="grid"/>
+        <kbd>/</kbd><button type="button" id="clear" aria-label={de?'Suche löschen':'Clear search'} hidden><Icon name="close"/></button>
+      </div>
+    </div>
+  </section>
+  <section class="wrap" id="tools" aria-label="PDF Tools">
+    <div class="filters">
+      {Object.entries(categories).map(([id,label])=><button type="button" data-cat={id} aria-pressed={id==='all'}><Icon name={id} size={17}/>{label[de?0:1]}</button>)}
+    </div>
+    <div id="grid">
+      {tools.map(t=><a class="card" data-split={t.id==='split' || undefined} data-group={t.category} data-terms={t.de[1]+' '+t.en[1]} href={href(lang,t)}>
+        <ToolIcon id={t.id}/><span class="arrow"><Icon name="arrow" size={21}/></span>
+        <h2>{t[lang][1]}</h2><p>{t[lang][2]}</p>
+      </a>)}
+    </div>
+    <div id="empty" hidden><p>{de?'Keine passenden Tools gefunden.':'No matching tools found.'}</p>
+      <button type="button">{de?'Alle Tools anzeigen':'Show all tools'}</button></div>
+    <output class="sr-only" aria-live="polite" id="count"></output>
+  </section>
+  <section class="wrap info" id="how">
+    <h2>{de?'So funktioniert’s':'How it works'}</h2>
+    <ol>{steps.map(([title,body],i)=><li><span>0{i+1}</span><h3>{title}</h3><p>{body}</p></li>)}</ol>
+  </section>
+  <section class="wrap info" id="faq"><h2>{de?'Häufige Fragen':'Frequently asked questions'}</h2>
+    {faq.map(([title,body])=><details><summary>{title}<Icon name="add"/></summary><p>{body}</p></details>)}
+  </section>
+  <noscript><style>.search,.filters{display:none}</style></noscript>
+</Layout>
+<script>
+  import { setupHomeCardTransition } from '../lib/home-transition';
+  const input=document.querySelector<HTMLInputElement>('#query')!;
+  const buttons=document.querySelectorAll<HTMLButtonElement>('[data-cat]');
+  const cards=[...document.querySelectorAll<HTMLElement>('.card')];
+  const empty=document.querySelector<HTMLElement>('#empty')!;
+  const clear=document.querySelector<HTMLButtonElement>('#clear')!;
+  setupHomeCardTransition(document.querySelector<HTMLElement>('#grid')!);
+  const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/([aou])e/g,'$1');
+  const terms=cards.map(c=>normalize(c.textContent+' '+c.dataset.terms));
+  let category='all';
+  function update(){
+    if (!input.isConnected) return;
+    const words=normalize(input.value.trim()).split(/\s+/);
+    let count=0;
+    cards.forEach((card,i)=>{
+      card.hidden=(category!=='all'&&card.dataset.group!==category)||!words.every(w=>terms[i].includes(w));
+      if(!card.hidden)count++;
+    });
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(category===b.dataset.cat)));
+    empty.hidden=count>0;
+    clear.hidden=!input.value;
+    document.querySelector('kbd')!.hidden=!!input.value;
+    document.querySelector('output')!.textContent=count+(count===1?' Tool':' Tools');
+  }
+
+  buttons.forEach(b=>b.addEventListener('click',()=>{category=b.dataset.cat!;update()}));
+  input.addEventListener('input',update);
+  clear.onclick=()=>{input.value='';update();input.focus()};
+  empty.querySelector('button')!.onclick=()=>{category='all';clear.click()};
+  document.addEventListener('keydown',e=>{
+    if (!input.isConnected || input.closest('[inert]')) return;
+    if(e.key==='/' && !e.metaKey && !e.ctrlKey && document.activeElement!==input){e.preventDefault();input.focus()}
+    if(e.key==='Enter' && e.target===input)cards.find(c=>!c.hidden)?.click();
+  });
+  window.addEventListener('pageshow',update);
+  update();
+</script>

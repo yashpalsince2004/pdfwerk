@@ -1,0 +1,7 @@
+PDFWerk self-hosted OCR assets
+Tesseract.js and tesseract.js-core 7.0.0 (Apache-2.0), https://github.com/naptha/tesseract.js
+The three LSTM loader files are named *.wasm.js to match the worker's directory lookup. Each uses the corresponding adjacent .wasm file.
+German language data from tesseract-ocr/tessdata_fast, deu.traineddata blob 97ed7b2b60f2771c07040660ef0f6daf596dc7bf.
+English language data and glyphless PDF font from Homebrew Tesseract 5.5.3.
+https://github.com/tesseract-ocr/tessdata_fast and https://github.com/tesseract-ocr/tesseract (Apache-2.0).
+The models are gzip-compressed. PDF text encoding uses the original glyphless font.

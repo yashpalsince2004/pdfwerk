@@ -1,0 +1,680 @@
+---
+import Layout from '../components/Layout.astro';
+import ToolIcon from '../components/ToolIcon.astro';
+import Icon from '../components/Icon.astro';
+import {tools, href, type Language, type Tool} from '../lib/tools';
+import {WATERMARK_FONTS} from '../lib/fonts';
+import '../styles/editor.css';
+export function getStaticPaths(){
+  return (['de','en'] as const).flatMap(lang=>tools.map(tool=>({
+    params:{toolPath:href(lang,tool).slice(1,-1)}, props:{lang,tool},
+  })));
+}
+interface Props {lang: Language; tool: Tool}
+const {lang,tool}=Astro.props;
+const de=lang==='de';
+const {id}=tool;
+const multiple=['merge','fromjpg'].includes(id);
+const images=id==='fromjpg';
+const office=id.startsWith('from') && !images;
+const previewNote = id === 'fromword'
+  ? (de ? 'Die Vorschau nutzt eingebettete und installierte Schriftarten. Fehlende Schriften und komplexe Objekte können das Layout verändern.' : 'The preview uses embedded and installed fonts. Missing fonts and complex objects can change the layout.')
+  : id === 'fromhtml'
+    ? (de ? 'Eigenständige HTML-Dateien mit eingebetteten Bildern. Externe Inhalte und Skripte sind deaktiviert.' : 'Use standalone HTML with embedded images. External resources and scripts are disabled.')
+    : (de ? 'Vereinfachtes Drucklayout. Diagramme und komplexe Layouts werden nur teilweise unterstützt. Prüfe die Vorschau.' : 'Uses a simplified print layout. Charts and advanced formatting may be omitted. Check the preview before saving.');
+const stamp=['sign','text'].includes(id);
+const standardPdf=!multiple && !office && !stamp && !['split','organize','watermark','nup','crop'].includes(id);
+---
+<Layout lang={lang} tool={tool}>
+  <div class="wrap editor" data-tool={id}>
+    <ToolIcon id={id} size={62}/>
+    <h1>{tool[lang][1]}</h1>
+    <p>{tool[lang][3]}</p>
+    {office ? <section data-document-converter>
+      <label id="drop">
+        <input id="picker" type="file" accept={{fromword:'.docx',frompowerpoint:'.pptx',fromexcel:'.xlsx',fromhtml:'.html,.htm'}[id]}/>
+        <span class="primary"><Icon name="upload"/>{de?'Datei auswählen':'Choose file'}</span>
+        <span>{de?'oder hierher ziehen':'or drag and drop here'}</span>
+      </label>
+      <p class="privacy"><Icon name="lock" size={16}/>{de?'Deine Datei bleibt auf deinem Gerät.':'Your file stays on your device.'}</p>
+      <p class="doc-landing-note">{previewNote}</p>
+      <p id="message" role="status"></p>
+      <div id="doc-workspace" class="split-workspace" hidden>
+        <section class="split-pages-pane doc-pane" aria-label={de?'Vorschau':'Preview'}>
+          <div class="split-pages-head wm-head">
+            <div class="wm-file-pill">
+              <span id="doc-filename"></span>
+              <button type="button" id="doc-clear" aria-label={de?'Datei entfernen':'Remove file'}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="document-preview"></div>
+        </section>
+        <aside class="split-controls-pane" aria-label={tool[lang][1]}>
+          <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+          <p class="tool-instruction">{tool[lang][3]}</p>
+          <p class="tool-instruction">{previewNote}</p>
+          <button type="button" class="primary" id="print-document" hidden>{de?'Als PDF speichern':'Save as PDF'}</button>
+        </aside>
+      </div>
+    </section> : <form>
+      <fieldset>
+        <label id="drop">
+          <input id="picker" type="file" multiple={multiple || undefined} accept={images?'image/jpeg,image/png,.jpg,.jpeg,.png':'application/pdf,.pdf'}/>
+          <span class="primary"><Icon name="upload"/>{images?(de?'Bilder auswählen':'Choose images'):multiple?(de?'PDFs auswählen':'Choose PDFs'):(de?'PDF auswählen':'Choose PDF')}</span>
+          <span>{de?'oder hierher ziehen':'or drag and drop here'}</span>
+        </label>
+        <p class="privacy"><Icon name="lock" size={16}/>{de?'Deine Dateien bleiben auf deinem Gerät.':'Your files stay on your device.'}</p>
+        <ul id="files"></ul>
+        <div id="settings" hidden>
+          {multiple && <>
+            <div class="split-workspace">
+              <section class="split-pages-pane merge-pane" aria-label={images?(de?'Bilder':'Images'):(de?'PDF-Dateien':'PDF files')}>
+                <button type="button" id="merge-add" aria-label={images?(de?'Weitere Bilder hinzufügen':'Add more images'):(de?'Weitere PDFs hinzufügen':'Add more PDFs')}>
+                  <span id="merge-count">0</span>
+                  <Icon name="add" size={24}/>
+                </button>
+                <ol id="merge-grid" aria-label={de?'Dateireihenfolge':'File order'}></ol>
+              </section>
+              <aside class="split-controls-pane merge-controls-pane" aria-label={tool[lang][1]}>
+                <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                <p id="merge-hint" class="merge-hint">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  <span>{images
+                    ? (de ? 'Füge JPG- oder PNG-Bilder über + hinzu. Jedes Bild wird eine Seite.' : 'Add JPG or PNG images with +. Each image becomes one PDF page.')
+                    : (de ? 'Bitte wähle weitere PDF-Dateien über die +-Schaltfläche aus. Halte Strg/Cmd gedrückt, um mehrere Dateien auszuwählen.' : 'Please select more PDF files by clicking the + button. Select multiple files by holding Ctrl/Cmd.')}</span>
+                </p>
+                <p id="merge-ready" class="merge-ready" hidden></p>
+                <button class="primary" type="submit" id="merge-submit" disabled>{tool[lang][1]}</button>
+              </aside>
+            </div>
+          </>}
+          {id==='split' && <>
+            <div class="split-workspace">
+              <section class="split-pages-pane" aria-label={de?'Seitenvorschau':'Page preview'}>
+                <div class="split-pages-head">
+                  <strong>{de?'Seitenvorschau':'Page preview'}</strong>
+                  <span id="split-page-count"></span>
+                </div>
+                <div id="split-page-list" class="split-page-list"></div>
+              </section>
+              <aside class="split-controls-pane" aria-label={de?'Aufteilen':'Split settings'}>
+                <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                <p class="tool-instruction">{tool[lang][3]}</p>
+                <div class="split-modes" role="tablist" aria-label={de?'Aufteilen nach':'Split by'}>
+                  <button type="button" role="tab" data-split-tab="range" aria-selected="true">{de?'Bereiche':'Range'}</button>
+                  <button type="button" role="tab" data-split-tab="pages" aria-selected="false">{de?'Seiten':'Pages'}</button>
+                </div>
+                <div id="split-range-panel">
+                  <div class="split-submodes" role="group" aria-label={de?'Bereichsmodus':'Range mode'}>
+                    <button type="button" data-range-mode="custom" aria-pressed="true">{de?'Benutzerdefiniert':'Custom'}</button>
+                    <button type="button" data-range-mode="fixed" aria-pressed="false">{de?'Feste Bereiche':'Fixed'}</button>
+                  </div>
+                  <div id="split-ranges"></div>
+                  <button type="button" id="add-range">{de?'+ Bereich hinzufügen':'+ Add Range'}</button>
+                  <label id="split-fixed-wrap" hidden>{de?'Seiten pro PDF':'Pages per PDF'}
+                    <input name="fixedStep" type="number" min="1" value="1" step="1"/>
+                  </label>
+                </div>
+                <div id="split-pages-panel" hidden>
+                  <label>{de?'Seiten (z. B. 1, 3-5)':'Pages (e.g. 1, 3-5)'}
+                    <input name="splitPages" type="text" placeholder={de?'Alle Seiten':'All pages'}/>
+                  </label>
+                </div>
+                <label>{de?'Herunterladen als':'How to download'}
+                  <select name="splitDownload">
+                    <option value="zip">{de?'Einzelne PDFs (ZIP-Archiv)':'Separate PDFs (ZIP archive)'}</option>
+                    <option value="merged" selected>{de?'Alle Bereiche in einer PDF':'Merge all ranges into one PDF'}</option>
+                  </select>
+                </label>
+                <button class="primary" type="submit">{tool[lang][1]}</button>
+              </aside>
+            </div>
+          </>}
+          {id==='organize' && <>
+            <div class="split-workspace">
+              <section class="split-pages-pane" aria-label={de?'Seitenreihenfolge':'Page order'}>
+                <div class="split-pages-head">
+                  <strong>{de?'Seitenreihenfolge':'Page order'}</strong>
+                  <span id="batch-range" aria-live="polite"></span>
+                </div>
+                <div id="page-nav" hidden>
+                  <button type="button" id="prev-batch">{de?'← Zurück':'← Previous'}</button>
+                  <button type="button" id="next-batch">{de?'Weiter →':'Next →'}</button>
+                </div>
+                <ol id="page-order" aria-label={de?'Seitenreihenfolge':'Page order'}></ol>
+              </section>
+              <aside class="split-controls-pane" aria-label={de?'Organisieren':'Organize settings'}>
+                <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                <p class="tool-instruction">{tool[lang][3]}</p>
+                <button type="button" id="restore">{de?'Original wiederherstellen':'Restore original order and pages'}</button>
+                <button class="primary" type="submit">{tool[lang][1]}</button>
+              </aside>
+            </div>
+          </>}
+          {standardPdf && <>
+            <div class="split-workspace">
+              <section class="split-pages-pane tool-preview-pane" aria-label={de?'Vorschau':'Preview'}>
+                {id === 'protect' ? <>
+                  <button type="button" id="protect-replace" aria-label={de?'PDF ersetzen':'Replace PDF'} title={de?'PDF ersetzen':'Replace PDF'}>
+                    <span aria-hidden="true">1</span>
+                    <Icon name="add" size={24}/>
+                  </button>
+                  <div class="protect-file">
+                    <button type="button" id="tool-clear" aria-label={de?'Datei entfernen':'Remove file'}><Icon name="close" size={16}/></button>
+                    <div id="tool-page-list" aria-label={de?'Erste Seite':'First page'}></div>
+                    <span id="tool-filename"></span>
+                    <span id="tool-page-count"></span>
+                  </div>
+                </> : <>
+                  <div class={`split-pages-head wm-head${['extract','delete','rotate'].includes(id)?' tool-preview-head':''}`}>
+                    <div class="wm-file-pill">
+                      <span id="tool-filename"></span>
+                      <span id="tool-page-count" class="wm-page-count"></span>
+                      <button type="button" id="tool-clear" aria-label={de?'Datei entfernen':'Remove file'}>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                      </button>
+                    </div>
+                    {['extract','delete','rotate'].includes(id)&&<span class="tool-preview-hint">{de?'Seiten zum Auswählen anklicken':'Click pages to select'}</span>}
+                  </div>
+                  <div id="tool-page-list" class="tool-page-list"></div>
+                </>}
+              </section>
+              <aside class="split-controls-pane" aria-label={tool[lang][1]}>
+                {id === 'compress' ? (
+                  <h2 class="merge-panel-title" id="compression-title">{de?'Kompressionsstufe':'Compression level'}</h2>
+                ) : <>
+                  <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                  <p class="tool-instruction">{tool[lang][3]}</p>
+                </>}
+                {['rotate','delete','extract'].includes(id) && <label>{de?'Seiten (z. B. 1, 3-5)':'Pages (e.g. 1, 3-5)'}
+                  <input name="pages" type="text" required={id!=='rotate' || undefined} placeholder={id==='rotate'?(de?'Alle Seiten':'All pages'):'1, 3-5'}/></label>}
+                {id==='rotate' && <label>{de?'Drehwinkel':'Rotation'}<select name="rotation"><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>}
+                {id==='ocr' && <>
+                  <label>{de?'Sprache des Dokuments':'Document language'}
+                    <select name="language">
+                      <option value="deu" selected={de || undefined}>{de?'Deutsch':'German'}</option>
+                      <option value="eng" selected={!de || undefined}>{de?'Englisch':'English'}</option>
+                      <option value="deu+eng">{de?'Deutsch und Englisch':'German and English'}</option>
+                    </select>
+                  </label>
+                  <p>{de?'PDFWerk lädt die Sprachdaten bei Bedarf. Die Texterkennung läuft auf deinem Gerät.':'PDFWerk loads language data on demand. Text recognition runs on your device.'}</p>
+                </>}
+                {id==='protect' && <>
+                  {[
+                    ['pdf-password', de?'Passwort eingeben':'Type password', de?'Passwort anzeigen':'Show password', de?'Passwort ausblenden':'Hide password'],
+                    ['repeat-password', de?'Passwort wiederholen':'Repeat password', de?'Wiederholtes Passwort anzeigen':'Show repeated password', de?'Wiederholtes Passwort ausblenden':'Hide repeated password'],
+                  ].map(([field, label, show, hide]) =>
+                    <div class="password-field">
+                      <Icon name="lock" size={18}/>
+                      <input id={field} type="password" required autocomplete="new-password" spellcheck="false"
+                        autocapitalize="none" aria-label={label} placeholder={label} aria-describedby="password-note"/>
+                      <button type="button" aria-label={show} aria-controls={field} data-show={show} data-hide={hide}>
+                        <Icon name="eye"/><Icon name="eyeOff"/>
+                      </button>
+                    </div>
+                  )}
+                  <div class="strength-wrap">
+                    <button type="button" id="password-strength" data-level="empty"
+                      aria-label={de?'Passwortstärke':'Password strength'} aria-describedby="password-checklist">
+                      <span class="strength-track" aria-hidden="true"></span>
+                    </button>
+                    <span class="strength-status" role="status"></span>
+                    <div id="password-checklist" role="tooltip" hidden>
+                      {[
+                        ['mixed', de?'Klein- und Großbuchstaben':'Lowercase & Uppercase'],
+                        ['digit', de?'Ziffer (0-9)':'Number (0-9)'],
+                        ['special', de?'Sonderzeichen (!@#$%^&*)':'Special Character (!@#$%^&*)'],
+                        ['length', de?'Mindestens 8 Zeichen':'At least 8 Characters'],
+                      ].map(([rule, label]) =>
+                        <div data-rule={rule} data-met="false">
+                          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m3 10 4.5 4.5L17 5"/><path d="M5 10h10"/>
+                          </svg>
+                          <span>{label}<span class="strength-status"></span></span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <p id="password-note" role="status"></p>
+                </>}
+                {id==='compress' && <>
+                  <fieldset class="compression-levels" aria-labelledby="compression-title">
+                    {[
+                      ['extreme', de?'Extreme Kompression':'Extreme compression',
+                        de?'Kleinste Datei, geringere Bildqualität':'Smallest file, lower image quality'],
+                      ['recommended', de?'Empfohlene Kompression':'Recommended compression',
+                        de?'Gute Bildqualität bei kleinerer Datei':'Good quality and a smaller file'],
+                      ['less', de?'Geringe Kompression':'Less compression',
+                        de?'Volle Qualität, verlustfrei':'Full quality, lossless optimization'],
+                    ].map(([value, title, detail]) =>
+                      <label>
+                        <input type="radio" name="mode" value={value} checked={value==='recommended'}/>
+                        <span><strong>{title}</strong><small>{detail}</small></span>
+                      </label>
+                    )}
+                    <p class="compression-warning">{de
+                      ?'Extreme Kompression kann Seiten in Bilder umwandeln. Text ist dann nicht mehr auswählbar.'
+                      :'Extreme compression may turn pages into images, making text unselectable.'}</p>
+                  </fieldset>
+                  <template id="compression-result">
+                    <span class="savings-ring">
+                      <svg aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke-width="6">
+                        <circle cx="40" cy="40" r="36" stroke="var(--line)"/>
+                        <circle class="savings-arc" cx="40" cy="40" r="36" stroke="var(--red)" pathLength="100"
+                          stroke-dasharray="100" transform="rotate(-90 40 40)"/>
+                      </svg>
+                      <strong></strong>
+                      <small>{de?'gespart':'saved'}</small>
+                    </span>
+                    <span class="savings-details"><span></span><strong></strong></span>
+                  </template>
+                </>}
+                <button class="primary" type="submit" disabled={id === 'protect' || undefined}>{tool[lang][1]}</button>
+              </aside>
+            </div>
+          </>}
+          {id==='nup' && <>
+            <div class="split-workspace">
+              <section class="split-pages-pane nup-pane" aria-label={de?'Blattvorschau':'Sheet preview'}>
+                <div class="split-pages-head wm-head nup-head">
+                  <div class="wm-file-pill">
+                    <span id="nup-filename"></span>
+                    <span id="nup-page-count" class="wm-page-count"></span>
+                    <button type="button" id="nup-clear" aria-label={de?'Datei entfernen':'Remove file'}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    </button>
+                  </div>
+                  <div id="nup-sheet-nav" class="nup-sheet-nav" hidden>
+                    <button type="button" id="nup-prev-sheet" aria-label={de?'Vorheriges Blatt':'Previous sheet'}>‹</button>
+                    <span id="nup-sheet-pos">1 / 1</span>
+                    <button type="button" id="nup-next-sheet" aria-label={de?'Nächstes Blatt':'Next sheet'}>›</button>
+                  </div>
+                </div>
+                <div class="nup-stage">
+                  <div class="nup-sheet-wrap">
+                    <div id="nup-sheet" class="nup-sheet" aria-label={de?'Blattvorschau':'Sheet preview'}>
+                      <div id="nup-grid" class="nup-grid"></div>
+                    </div>
+                  </div>
+                  <p id="nup-caption" class="nup-caption" aria-live="polite"></p>
+                </div>
+              </section>
+              <aside class="split-controls-pane nup-controls-pane" aria-label={tool[lang][1]}>
+                <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                <div class="nup-group">
+                  <span class="nup-label">{de?'Seiten pro Blatt':'Pages per sheet'}</span>
+                  <div class="nup-preset-grid" role="group" aria-label={de?'Seiten pro Blatt':'Pages per sheet'}>
+                    <button type="button" data-nup-preset="2" aria-pressed="true">2-up</button>
+                    <button type="button" data-nup-preset="4" aria-pressed="false">4-up</button>
+                    <button type="button" data-nup-preset="6" aria-pressed="false">6-up</button>
+                    <button type="button" data-nup-preset="9" aria-pressed="false">9-up</button>
+                    <button type="button" data-nup-preset="16" aria-pressed="false">16-up</button>
+                    <button type="button" data-nup-preset="custom" aria-pressed="false">{de?'Benutzerdef.':'Custom'}</button>
+                  </div>
+                </div>
+                <div id="nup-custom-grid" class="nup-two-col" hidden>
+                  <label>{de?'Spalten':'Columns'}
+                    <input type="number" name="nupCols" min="1" max="8" step="1" value="2" required/>
+                  </label>
+                  <label>{de?'Zeilen':'Rows'}
+                    <input type="number" name="nupRows" min="1" max="8" step="1" value="1" required/>
+                  </label>
+                </div>
+                <div class="nup-meta-row">
+                  <div class="nup-group">
+                    <span class="nup-label">{de?'Papier':'Paper'}</span>
+                    <div class="nup-pills" role="group" aria-label={de?'Papier':'Paper'}>
+                      <button type="button" data-nup-paper="a4" aria-pressed="true">A4</button>
+                      <button type="button" data-nup-paper="letter" aria-pressed="false">Letter</button>
+                      <button type="button" data-nup-paper="legal" aria-pressed="false">Legal</button>
+                    </div>
+                  </div>
+                  <div class="nup-group">
+                    <span class="nup-label">{de?'Ausrichtung':'Orientation'}</span>
+                    <div class="nup-pills" role="group" aria-label={de?'Ausrichtung':'Orientation'}>
+                      <button type="button" data-nup-orient="portrait" aria-pressed="false">{de?'Hochformat':'Portrait'}</button>
+                      <button type="button" data-nup-orient="landscape" aria-pressed="true">{de?'Querformat':'Landscape'}</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="nup-group">
+                  <span class="nup-label">{de?'Füllreihenfolge':'Fill order'}</span>
+                  <div class="nup-pills nup-fill-grid" role="group" aria-label={de?'Füllreihenfolge':'Fill order'}>
+                    <button type="button" data-nup-fill="across" aria-pressed="true">{de?'Zeilenweise':'Across, then down'}</button>
+                    <button type="button" data-nup-fill="down" aria-pressed="false">{de?'Spaltenweise':'Down, then across'}</button>
+                  </div>
+                  <p class="nup-hint">{de?'Zeilenweise füllt von links nach rechts und dann nach unten. Spaltenweise füllt Spalte für Spalte (z. B. für Broschüren).':'Across fills left-to-right then down — normal reading order. Down fills column by column, which some booklet workflows expect.'}</p>
+                </div>
+                <div class="nup-two-col">
+                  <label>{de?'Rand (pt)':'Margin (pt)'}
+                    <input type="number" name="nupMargin" min="0" max="144" step="1" value="18" required/>
+                  </label>
+                  <label>{de?'Abstand (pt)':'Gap (pt)'}
+                    <input type="number" name="nupGap" min="0" max="144" step="1" value="10" required/>
+                  </label>
+                </div>
+                <label class="nup-switch-card">
+                  <input type="checkbox" name="nupBorder" class="nup-switch-input" role="switch"/>
+                  <span class="nup-switch-track" aria-hidden="true"></span>
+                  <span class="nup-switch-copy">
+                    <strong>{de?'Rahmen um jede Seite zeichnen':'Draw a border around each page'}</strong>
+                    <span>{de?'Hilft, wenn Seiten weiße Hintergründe haben und sonst ineinander übergehen.':'Helps when pages have white backgrounds and would otherwise run together.'}</span>
+                  </span>
+                </label>
+                <p id="nup-summary" class="nup-summary"></p>
+                <button class="primary" type="submit">{tool[lang][1]}</button>
+              </aside>
+            </div>
+          </>}
+          {id==='crop' && <>
+            <div class="split-workspace crop-workspace">
+              <section class="split-pages-pane crop-pane" aria-label={de?'Seitenvorschau':'Page preview'}>
+                <div class="split-pages-head wm-head crop-head">
+                  <div class="wm-file-pill">
+                    <span id="crop-filename"></span>
+                    <span id="crop-page-count" class="wm-page-count"></span>
+                    <button type="button" id="crop-clear" aria-label={de?'Datei entfernen':'Remove file'}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    </button>
+                  </div>
+                  <div class="crop-page-nav">
+                    <button type="button" id="crop-prev-page" aria-label={de?'Vorherige Seite':'Previous page'} disabled>‹</button>
+                    <span id="crop-page-pos">1 / 1</span>
+                    <button type="button" id="crop-next-page" aria-label={de?'Nächste Seite':'Next page'}>›</button>
+                  </div>
+                </div>
+                <div class="crop-stage">
+                  <div id="crop-page" class="crop-page">
+                    <canvas id="crop-canvas" aria-label={de?'Seitenvorschau mit Zuschneidepunkten':'Page preview with crop handles'}></canvas>
+                    <div class="crop-shade" data-crop-shade="top"></div>
+                    <div class="crop-shade" data-crop-shade="right"></div>
+                    <div class="crop-shade" data-crop-shade="bottom"></div>
+                    <div class="crop-shade" data-crop-shade="left"></div>
+                    <div id="crop-box" class="crop-box">
+                      {['nw','n','ne','e','se','s','sw','w'].map((handle) => <span class="crop-handle" data-crop-handle={handle} aria-hidden="true"/>)}
+                    </div>
+                  </div>
+                  <p id="crop-caption" class="crop-caption" aria-live="polite"></p>
+                </div>
+              </section>
+              <aside class="split-controls-pane crop-controls-pane" aria-label={tool[lang][1]}>
+                <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                <div class="split-modes crop-modes" role="tablist" aria-label={de?'Werkzeug':'Tool'}>
+                  <button type="button" role="tab" data-crop-tab="crop" aria-selected="true">{de?'Zuschneiden':'Crop'}</button>
+                  <button type="button" role="tab" data-crop-tab="resize" aria-selected="false">{de?'Größe ändern':'Resize'}</button>
+                </div>
+                <div id="crop-crop-panel">
+                  <div class="crop-margin-grid">
+                    <label>{de?'Oben (%)':'Top (%)'}<input name="cropTop" type="number" min="0" max="98" step="0.1" value="0"/></label>
+                    <label>{de?'Rechts (%)':'Right (%)'}<input name="cropRight" type="number" min="0" max="98" step="0.1" value="0"/></label>
+                    <label>{de?'Unten (%)':'Bottom (%)'}<input name="cropBottom" type="number" min="0" max="98" step="0.1" value="0"/></label>
+                    <label>{de?'Links (%)':'Left (%)'}<input name="cropLeft" type="number" min="0" max="98" step="0.1" value="0"/></label>
+                  </div>
+                  <p class="crop-hint">{de?'Ziehe die acht Punkte im Vorschaufenster oder gib die Ränder in Prozent ein. Jede Seite behält ihren eigenen Zuschnitt.':'Drag the eight handles on the preview or enter margins as percentages. Each page keeps its own crop.'}</p>
+                  <button type="button" id="crop-reset" class="crop-secondary">{de?'Seite zurücksetzen':'Reset page'}</button>
+                  <button type="button" id="crop-apply-all" class="crop-secondary">{de?'Auf alle Seiten anwenden':'Apply all pages'}</button>
+                </div>
+                <div id="crop-resize-panel" hidden>
+                  <div class="crop-presets" role="group" aria-label={de?'Papierformat':'Paper size'}>
+                    <button type="button" data-resize-preset="a4" aria-pressed="false">A4</button>
+                    <button type="button" data-resize-preset="letter" aria-pressed="false">Letter</button>
+                    <button type="button" data-resize-preset="original" aria-pressed="true">{de?'Original':'Original'}</button>
+                  </div>
+                  <div class="crop-size-grid">
+                    <label>{de?'Breite (mm)':'Width (mm)'}<input name="resizeWidth" type="number" min="10" max="2000" step="0.1" value="210"/></label>
+                    <label>{de?'Höhe (mm)':'Height (mm)'}<input name="resizeHeight" type="number" min="10" max="2000" step="0.1" value="297"/></label>
+                  </div>
+                  <label class="crop-lock"><input type="checkbox" name="resizeLock" checked/>{de?'Seitenverhältnis beibehalten':'Keep proportions'}</label>
+                  <p class="crop-hint">{de?'Alle Seiten werden auf dieses Format skaliert. Der Inhalt wird proportional mitvergrößert oder verkleinert.':'Every page is scaled to this size. The content is scaled with it.'}</p>
+                </div>
+                <p id="crop-summary" class="nup-summary"></p>
+                <button class="primary" type="submit" id="crop-submit" formnovalidate>{de?'Zugeschnittene PDF herunterladen':'Download cropped PDF'}</button>
+              </aside>
+            </div>
+          </>}
+          {id==='watermark' && <>
+            <div class="split-workspace wm-workspace">
+              <section class="split-pages-pane wm-pane" aria-label={de?'Vorschau':'Preview'}>
+                <input type="file" id="wm-add-input" accept="application/pdf,.pdf" multiple hidden/>
+                <button type="button" id="wm-add" aria-label={de?'Weitere PDFs hinzufügen':'Add more PDFs'}>
+                  <span id="wm-count">1</span>
+                  <Icon name="add" size={24}/>
+                </button>
+                <div class="split-pages-head wm-head">
+                  <div class="wm-file-pill">
+                    <div class="wm-file-wrap" id="wm-file-wrap">
+                      <button type="button" id="wm-file-btn" class="wm-file-btn" aria-haspopup="listbox" aria-expanded="false" aria-label={de?'PDF auswählen':'Choose PDF'}>
+                        <span id="wm-filename"></span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                      <div id="wm-file-menu" class="wm-dropdown-menu wm-file-menu" role="listbox" aria-label={de?'PDF auswählen':'Choose PDF'} hidden></div>
+                    </div>
+                    <span id="wm-page-count" class="wm-page-count"></span>
+                    <button type="button" id="wm-clear" aria-label={de?'PDF entfernen':'Remove PDF'}>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div id="wm-pages" class="wm-pages"></div>
+              </section>
+              <aside class="split-controls-pane wm-controls-pane" aria-label={de?'Wasserzeichen-Optionen':'Watermark options'}>
+                <h2 class="merge-panel-title">{de?'Wasserzeichen-Optionen':'Watermark options'}</h2>
+                <div class="wm-tabs" role="tablist" aria-label={de?'Wasserzeichen-Typ':'Watermark type'}>
+                  <button type="button" role="tab" data-wm-tab="text" aria-selected="true">
+                    <span class="wm-tab-glyph" aria-hidden="true">A</span>
+                    <span>{de?'Text einfügen':'Place text'}</span>
+                  </button>
+                  <button type="button" role="tab" data-wm-tab="image" aria-selected="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    <span>{de?'Bild einfügen':'Place image'}</span>
+                  </button>
+                </div>
+
+                <div id="wm-text-panel" class="wm-section">
+                  <label>{de?'Text:':'Text:'}
+                    <input name="text" id="wm-text" type="text" maxlength="90" value="PDFWerk" placeholder={de?'Dein Text':'Your text'}/>
+                  </label>
+                  <div class="wm-field-group">
+                    <span class="wm-label">{de?'Textformat:':'Text format:'}</span>
+                    <div class="wm-format-bar">
+                      <div class="wm-font-wrap" id="wm-font-wrap">
+                        <button type="button" id="wm-font-btn" class="wm-font-btn" aria-haspopup="listbox" aria-expanded="false" aria-label={de?'Schriftart':'Font family'}>
+                          <span id="wm-font-label" style={`font-family:${WATERMARK_FONTS.arial.css}`}>Arial</span>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div id="wm-font-menu" class="wm-dropdown-menu wm-font-menu" role="listbox" aria-label={de?'Schriftart':'Font family'} hidden>
+                          {Object.entries(WATERMARK_FONTS).map(([value, entry]) => (
+                            <button type="button" role="option" data-wm-font={value} aria-selected={value === 'arial' ? 'true' : 'false'} style={`font-family:${entry.css}`}>
+                              <span>{entry.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <select id="wm-size" aria-label={de?'Schriftgröße':'Font size'}>
+                        <option value="14">14</option>
+                        <option value="20">20</option>
+                        <option value="28">28</option>
+                        <option value="36" selected>36</option>
+                        <option value="48">48</option>
+                        <option value="64">64</option>
+                      </select>
+                      <button type="button" id="wm-bold" class="wm-fmt-btn" aria-pressed="false" aria-label={de?'Fett':'Bold'}><b>B</b></button>
+                      <button type="button" id="wm-italic" class="wm-fmt-btn" aria-pressed="false" aria-label={de?'Kursiv':'Italic'}><i>I</i></button>
+                      <button type="button" id="wm-underline" class="wm-fmt-btn" aria-pressed="false" aria-label={de?'Unterstrichen':'Underline'}><u>U</u></button>
+                      <label class="wm-color-btn" aria-label={de?'Textfarbe':'Text color'}>
+                        <span class="wm-color-glyph">A</span>
+                        <span id="wm-color-swatch" class="wm-color-swatch"></span>
+                        <input type="color" id="wm-color" value="#141416"/>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="wm-image-panel" class="wm-section" hidden>
+                  <input type="file" id="wm-image-input" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden/>
+                  <button type="button" id="wm-image-btn" class="wm-image-btn">
+                    <span class="wm-image-icon" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    </span>
+                    <span>{de?'BILD HINZUFÜGEN':'ADD IMAGE'}</span>
+                  </button>
+                  <div id="wm-image-info" class="wm-image-info" hidden>
+                    <img id="wm-image-thumb" alt=""/>
+                    <span id="wm-image-name"></span>
+                  </div>
+                </div>
+
+                <div class="wm-field-group">
+                  <span class="wm-label">{de?'Position:':'Position:'}</span>
+                  <div class="wm-pos-row">
+                    <div id="wm-pos-grid" class="wm-pos-grid" role="group" aria-label={de?'Position wählen':'Choose position'}>
+                      {Array.from({ length: 9 }, (_, i) => (
+                        <button type="button" data-wm-pos={String(i)} aria-pressed={i === 4 ? 'true' : 'false'} aria-label={`${de?'Position':'Position'} ${i + 1}`}></button>
+                      ))}
+                    </div>
+                    <label class="wm-mosaic-label">
+                      <input type="checkbox" id="wm-mosaic"/>
+                      <span>{de?'Mosaik':'Mosaic'}</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="wm-two-col">
+                  <label>{de?'Transparenz:':'Transparency:'}
+                    <select id="wm-opacity">
+                      <option value="1">{de?'Keine Transparenz':'No transparency'}</option>
+                      <option value="0.75">25%</option>
+                      <option value="0.5">50%</option>
+                      <option value="0.25">75%</option>
+                    </select>
+                  </label>
+                  <label>{de?'Drehung:':'Rotation:'}
+                    <select id="wm-rotation">
+                      <option value="0">{de?'Nicht drehen':'Do not rotate'}</option>
+                      <option value="45">45°</option>
+                      <option value="-45">-45°</option>
+                      <option value="90">90°</option>
+                      <option value="180">180°</option>
+                      <option value="270">270°</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="wm-field-group">
+                  <span class="wm-label">{de?'Seiten:':'Pages:'}</span>
+                  <div class="wm-pages-range">
+                    <label class="wm-range-box"><span>{de?'ab Seite':'from page'}</span><input type="number" id="wm-from" min="1" value="1" step="1"/></label>
+                    <label class="wm-range-box"><span>{de?'bis':'to'}</span><input type="number" id="wm-to" min="1" value="1" step="1"/></label>
+                  </div>
+                </div>
+
+                <div class="wm-field-group">
+                  <span class="wm-label">{de?'Ebene':'Layer'}</span>
+                  <div class="wm-layers" role="group" aria-label={de?'Ebene wählen':'Choose layer'}>
+                    <button type="button" data-wm-layer="over" aria-pressed="true">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="12 3 21 8.5 12 14 3 8.5" fill="currentColor"/><path d="M3 13.5 12 19l9-5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>{de?'Über dem PDF-Inhalt':'Over the PDF content'}</span>
+                    </button>
+                    <button type="button" data-wm-layer="under" aria-pressed="false">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><polygon points="12 10 21 15.5 12 21 3 15.5" fill="currentColor" opacity="0.45"/><polygon points="12 3 21 8.5 12 14 3 8.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                      <span>{de?'Unter dem PDF-Inhalt':'Below the PDF content'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <button class="primary" type="submit" id="wm-submit">{de?'Wasserzeichen hinzufügen':'Add watermark'}</button>
+                <ul id="wm-pdf-list" class="wm-pdf-list" hidden aria-label={de?'PDF-Dateien':'PDF files'}></ul>
+              </aside>
+            </div>
+          </>}
+          {stamp && <>
+            <div class="split-workspace">
+              <section class="split-pages-pane split-preview-pane" aria-label={de?'Vorschau':'Preview'}>
+                <div class="split-pages-head">
+                  <strong>{de?'Vorschau':'Preview'}</strong>
+                  {id==='sign' && <div class="sign-nav">
+                    <button type="button" id="sign-prev" aria-label={de?'Vorherige Seite':'Previous page'}><Icon name="down" size={18}/></button>
+                    <label>{de?'Seite':'Page'} <input name="page" type="number" min="1" value="1" step="1" required aria-describedby="page-limit"/></label>
+                    <span id="page-limit"></span>
+                    <button type="button" id="sign-next" aria-label={de?'Nächste Seite':'Next page'}><Icon name="down" size={18}/></button>
+                  </div>}
+                  <span class="place-hint">{id==='sign'
+                    ? (de?'An den Ecken ziehen, um die Größe zu ändern':'Drag a corner to resize')
+                    : (de?'Zum Platzieren tippen':'Tap to place')}</span>
+                </div>
+                <div id="preview" hidden>
+                  <canvas id="page"></canvas>
+                  {id==='text' && <canvas id="mark"></canvas>}
+                </div>
+              </section>
+              <aside class="split-controls-pane" aria-label={de?'Einstellungen':'Settings'}>
+                <h2 class="merge-panel-title">{tool[lang][1]}</h2>
+                {id==='sign' ? <>
+                  <p class="tool-instruction">{de?'Unterschreibe unten. Ziehe die Unterschrift zum Verschieben oder eine Ecke zum Vergrößern oder Verkleinern.':'Draw below. Drag the signature to move it or a corner to resize it.'} <span id="sign-reuse-hint">{de?'Klicke auf eine Unterschrift, um sie auf dieser Seite einzufügen oder zu entfernen.':'Click a signature below to add it to this page or remove it.'}</span></p>
+                  <div class="sign-drawing">
+                    <div class="sign-row">
+                      <strong id="sign-title"></strong>
+                      <button type="button" id="erase">{de?'Leeren':'Clear'}</button>
+                    </div>
+                    <div class="sign-pad">
+                      <canvas width="800" height="300" id="signature" aria-label={de?'Hier unterschreiben':'Sign here'}></canvas>
+                      <span id="sign-hint" aria-hidden="true">{de?'Hier unterschreiben':'Sign here'}</span>
+                    </div>
+                  </div>
+                  <div class="sign-actions">
+                    <button type="button" id="sign-add"><Icon name="add" size={17}/>{de?'Neue Unterschrift':'New signature'}</button>
+                    <span id="sign-limit" hidden>{de?'Maximal 3 Unterschriften':'3 signature limit reached'}</span>
+                    <button type="button" id="sign-remove" title={de?'Unterschrift von allen Seiten löschen':'Delete signature from all pages'} hidden>{de?'Löschen':'Delete'}</button>
+                  </div>
+                  <label class="sign-size">{de?'Größe':'Size'}<input name="size" type="range" min="5" max="90" value="28"/><span id="sign-size-value"></span></label>
+                  <div id="sign-pages">
+                    <strong>{de?'Seiten pro Unterschrift':'Pages per signature'}</strong>
+                    <div id="sign-list"></div>
+                    <span id="sign-range-hint" hidden></span>
+                    <template id="sign-entry">
+                      <div class="sign-entry" role="group">
+                        <button type="button" class="sign-pick"><canvas width="192" height="72" aria-hidden="true"></canvas><span></span></button>
+                        <div class="sign-selection">
+                          <label><input class="sign-all" type="checkbox"/>{de?'Alle Seiten':'All pages'}</label>
+                          <div class="sign-page-list" role="group" aria-label={de?'Seiten auswählen':'Select pages'}></div>
+                          <div class="sign-range-field" hidden>
+                            <input type="text" class="sign-page-range" autocomplete="off" spellcheck="false"/>
+                          </div>
+                        </div>
+                        <span class="sign-page-error" role="status" hidden></span>
+                      </div>
+                    </template>
+                  </div>
+                  <p id="sign-summary" aria-live="polite" hidden></p>
+                </> : <>
+                  <p class="tool-instruction">{tool[lang][3]}</p>
+                  <label>Text<input name="text" required maxlength="90" placeholder={de?'Dein Text':'Your text'}/></label>
+                  <label>{de?'Seite':'Page'}<input name="page" type="number" min="1" value="1" step="1" required aria-describedby="page-limit"/><span id="page-limit"></span></label>
+                  <label>{de?'Größe':'Size'}<input name="size" type="range" min="5" max="90" value="22"/></label>
+                  <div class="coordinates">
+                    <label>↔ <input aria-label="X" type="range" name="x" min="0" max="100" value="50"/></label>
+                    <label>↕ <input aria-label="Y" type="range" name="y" min="0" max="100" value="50"/></label>
+                  </div>
+                </>}
+                <button class="primary" type="submit">{tool[lang][1]}</button>
+              </aside>
+            </div>
+          </>}
+        </div>
+      </fieldset>
+      <p role="status" id="message"></p>
+      <a id="save" class="primary" hidden download>{de?'Herunterladen':'Download'}</a>
+    </form>}
+    <noscript>{de?'Bitte aktiviere JavaScript für die lokale Verarbeitung.':'Please enable JavaScript for local processing.'}</noscript>
+  </div>
+</Layout>
+<script>
+  import { initializeEditor } from '../lib/editor';
+  if (document.querySelector('[data-document-converter]')) {
+    void import('../lib/document-editor').then(({ initializeDocumentEditor }) => initializeDocumentEditor());
+  } else {
+    initializeEditor();
+  }
+</script>
